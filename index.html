@@ -475,6 +475,11 @@
     // Keep active dataset in memory so filter changes are instantaneous
     let activeRawRecords = [];
 
+    // Sync bookkeeping: only the newest request may update the screen
+    let syncSeq = 0;
+    let syncController = null;
+    let lastSyncAt = 0;
+
     // PWA install prompt (Chrome/Android)
     let deferredInstall = null;
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -800,10 +805,14 @@
     }
 
     /**
-     * Background non-blocking sync with data.economie.gouv.fr (6-second strict timeout)
+     * Background non-blocking sync with data.economie.gouv.fr (6-second strict timeout).
+     * Only the newest request may update the screen, so switching zones quickly never shows stale data.
      */
     async function syncLiveStations() {
       if (state.lat == null) return;
+      if (syncController) syncController.abort();
+      const seq = ++syncSeq;
+
       const spinner = document.getElementById('refreshSpinner');
       spinner.classList.add('animate-spin');
       updateSyncStatus('syncing');
@@ -814,6 +823,7 @@
       const url = `${API_BASE}?where=${encodeURIComponent(whereClause)}&order_by=${encodeURIComponent(fuelInfo.priceField + ' ASC')}&limit=100`;
 
       const controller = new AbortController();
+      syncController = controller;
       const timeoutId = setTimeout(() => controller.abort(), 6000);
 
       try {
@@ -824,16 +834,19 @@
           signal: controller.signal,
         });
         clearTimeout(timeoutId);
+        if (seq !== syncSeq) return;
 
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
 
         const data = await response.json();
+        if (seq !== syncSeq) return;
         const records = Array.isArray(data.results) ? data.results : [];
 
         activeRawRecords = records;
         state.isLiveSynced = true;
+        lastSyncAt = Date.now();
         processAndRender(activeRawRecords);
         updateSyncStatus('live');
         document.getElementById('lastSyncTime').textContent = new Date().toLocaleTimeString('fr-FR', {
@@ -842,13 +855,14 @@
         });
       } catch (err) {
         clearTimeout(timeoutId);
+        if (seq !== syncSeq) return;
         const reason = err.name === 'AbortError'
           ? 'Live API request timed out after 6s (slow network, VPN or restricted browser).'
           : `Live API unreachable (${err.message || 'network/CORS block'}).`;
         processAndRender(activeRawRecords);
         updateSyncStatus('cached', `${reason} Tap Sync to retry.`);
       } finally {
-        spinner.classList.remove('animate-spin');
+        if (seq === syncSeq) spinner.classList.remove('animate-spin');
       }
     }
 
@@ -1351,6 +1365,10 @@
       state.activeZoneId = zoneId || null;
       activeRawRecords = [];
 
+      // A postal-code filter from the previous zone would hide every station in the new one
+      state.postalCode = '';
+      document.getElementById('postalInput').value = '';
+
       document.getElementById('activeLocationLabel').textContent = label;
       document.getElementById('activeCoordsLabel').textContent = `(${lat.toFixed(4)}, ${lon.toFixed(4)})`;
       lsSet(LS_LAST, { lat, lon, label, radiusKm: state.radiusKm });
@@ -1366,10 +1384,13 @@
       const box = document.getElementById('savedZones');
       box.innerHTML = zones.map((z) => {
         const active = z.id === state.activeZoneId;
-        const cls = active ? 'bg-slate-900 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700';
-        return `<span class="inline-flex items-center rounded-xl text-xs font-semibold ${cls} transition">
-          <button type="button" data-zone="${escapeHtml(z.id)}" class="zone-btn pl-3 pr-2 py-2">${escapeHtml(z.label)} · ${z.radiusKm} km</button>
-          <button type="button" data-del="${escapeHtml(z.id)}" aria-label="Delete zone" class="zone-del pr-2.5 py-2 opacity-60 hover:opacity-100">×</button>
+        const wrap = active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700';
+        const sep = active ? 'border-white/25' : 'border-slate-300';
+        const delHover = active ? 'hover:bg-rose-500/80' : 'hover:bg-rose-100 hover:text-rose-700';
+        return `<span class="inline-flex items-stretch overflow-hidden rounded-xl text-xs font-semibold ${wrap} transition">
+          <button type="button" data-zone="${escapeHtml(z.id)}" class="zone-btn pl-3 pr-3 py-2.5">${escapeHtml(z.label)} · ${z.radiusKm} km</button>
+          <button type="button" data-del="${escapeHtml(z.id)}" aria-label="Remove zone ${escapeHtml(z.label)}" title="Remove zone"
+            class="zone-del border-l ${sep} px-3 py-2.5 text-sm leading-none ${delHover} transition">✕</button>
         </span>`;
       }).join('');
       box.querySelectorAll('.zone-btn').forEach((btn) => btn.addEventListener('click', () => {
@@ -1378,11 +1399,13 @@
         setRadius(z.radiusKm);
         setActiveLocation(z.lat, z.lon, z.label, z.id);
       }));
-      box.querySelectorAll('.zone-del').forEach((btn) => btn.addEventListener('click', () => {
+      box.querySelectorAll('.zone-del').forEach((btn) => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const id = btn.getAttribute('data-del');
         lsSet(LS_ZONES, lsGet(LS_ZONES, []).filter((x) => x.id !== id));
         if (state.activeZoneId === id) state.activeZoneId = null;
         renderSavedZones();
+        showToast('Zone removed');
       }));
     }
 
@@ -1505,6 +1528,21 @@
       document.getElementById('useGpsBtn').addEventListener('click', () => locateMe(false));
       document.getElementById('saveZoneBtn').addEventListener('click', saveCurrentZone);
       bindPlaceSearch();
+
+      // Refresh when returning to the app/tab after a while, or when the connection comes back
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.lat != null && Date.now() - lastSyncAt > 5 * 60 * 1000) {
+          syncLiveStations();
+        }
+      });
+      window.addEventListener('online', () => {
+        if (state.lat != null) syncLiveStations();
+      });
+
+      // Keep saved zones in sync when changed from another tab or the installed app
+      window.addEventListener('storage', (e) => {
+        if (e.key === LS_ZONES) renderSavedZones();
+      });
 
       // Fuel type
       document.getElementById('fuelSelect').addEventListener('change', (e) => {
