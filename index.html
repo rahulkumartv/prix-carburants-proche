@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Prix Carburants" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M16 50h22M19 50V20a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v30M26 24h8m-8 8h8m7-8 6 6v14a3 3 0 0 0 3 3 3 3 0 0 0 3-3V29.5a3 3 0 0 0-.9-2.1L47 22' fill='none' stroke='%2310b981' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M16 50h22M19 50V20a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v30M26 24h8m-8 8h8m7-8 6 6v14a3 3 0 0 0 3 3 3 3 0 0 0 3-3V29.5a3 3 0 0 0-.9-2.1L47 22' fill='none' stroke='%2310b981' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <title>Prix Carburants France • Live Fuel Price Tracker</title>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', 'sans-serif'],
+            },
+          },
+        },
+      };
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    #map {
+      z-index: 10;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 0.75rem;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15);
+    }
+    .price-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 11px;
+      color: #ffffff;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease;
+      white-space: nowrap;
+      padding: 0 6px;
+    }
+    .price-pin:hover {
+      transform: scale(1.15);
+      z-index: 999 !important;
+    }
+    .card-highlight {
+      background-color: #eff6ff !important;
+      outline: 2px solid #3b82f6;
+      outline-offset: -2px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+          <!-- Fuel Pump SVG Icon -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h12M5 21V5a2 2 0 012-2h6a2 2 0 012 2v16M9 7h2m-2 4h2m4-4l3 3v7a2 2 0 002 2h0a2 2 0 002-2V9.83a2 2 0 00-.59-1.42L18 6" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight">Prix Carburants Live</h1>
+            <span id="syncStatusPill" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span>Syncing Live Feed...</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Official French Ministry of Economy Real-Time Station Feed</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Home Screen Help Toggle -->
+        <button id="toggleHomeScreenGuideBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+          <span>Add App Icon</span>
+        </button>
+
+        <!-- Export CSV Button -->
+        <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          <span>CSV</span>
+        </button>
+
+        <!-- Manual Refresh / Retry Live Sync Button -->
+        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition">
+          <svg id="refreshSpinner" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span id="refreshBtnText">Sync Live</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible Mobile Home Screen Instructions Drawer -->
+  <div id="homeScreenDrawer" class="hidden bg-slate-800 text-slate-100 border-b border-slate-700">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-2.5 text-xs">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-emerald-400">How to Add "Prix Carburants" to Your Phone Home Screen</h2>
+        <button id="closeHomeScreenGuideBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold">Close</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+        <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-700/80 space-y-1">
+          <p class="font-semibold text-white">1. Best Method (HTTPS Host — GitHub Pages / Netlify Drop)</p>
+          <p class="text-slate-300 leading-relaxed">
+            Android Chrome only shows <strong>Install app / Add to Home screen</strong> reliably over <code class="text-emerald-300">https://</code>. Drag <code class="text-emerald-300">index.html</code> into <strong>app.netlify.com/drop</strong> (free, 10 seconds), open the HTTPS link in Chrome, tap <strong>⋮ (Menu) &rarr; Add to Home screen</strong>.
+          </p>
+        </div>
+        <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-700/80 space-y-1">
+          <p class="font-semibold text-white">2. Opening Locally (<code class="text-amber-300">file://</code>) &amp; Waze / Maps</p>
+          <p class="text-slate-300 leading-relaxed">
+            If opened from phone storage (<code class="text-amber-300">file://</code>), tap <strong>⋮ &rarr; Add to Home screen</strong> in Chrome. If Waze/Maps opens in a browser tab instead of the app, go to Android <strong>Settings &rarr; Apps &rarr; Waze / Maps &rarr; Open by default</strong> and enable supported links.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Dashboard Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- Status / Diagnostic Banner (Compact, never hides stations) -->
+    <div id="statusBanner" class="hidden rounded-2xl p-3.5 border text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" />
+        </svg>
+        <div>
+          <p id="statusTitle" class="font-bold"></p>
+          <p id="statusMessage" class="text-xs mt-0.5 opacity-90"></p>
+        </div>
+      </div>
+      <button id="bannerRetryBtn" type="button" class="self-start sm:self-center shrink-0 px-3 py-1.5 rounded-xl bg-amber-900 text-white text-xs font-semibold hover:bg-amber-800 transition">
+        Retry Live Sync
+      </button>
+    </div>
+
+    <!-- Location Presets & Search Controls Card -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+      <!-- Row 1: Location Presets & GPS -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div class="flex-1 min-w-0">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-2">Search zone</span>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <div class="relative flex-1">
+              <input type="search" id="placeInput" autocomplete="off" placeholder="City, postcode or address…"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none" />
+              <ul id="placeSuggestions" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden text-sm"></ul>
+            </div>
+            <button type="button" id="useGpsBtn"
+              class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>Near me</span>
+            </button>
+            <button type="button" id="saveZoneBtn"
+              class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">
+              + Save zone
+            </button>
+          </div>
+          <div id="savedZones" class="flex flex-wrap items-center gap-2 mt-2"></div>
+        </div>
+
+        <!-- Active Coordinates & Last Sync Badge -->
+        <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+          <div>
+            <span class="font-semibold text-slate-700" id="activeLocationLabel">Locating…</span>
+            <span class="text-slate-400 ml-1" id="activeCoordsLabel"></span>
+          </div>
+          <span class="text-slate-300">|</span>
+          <div>
+            <span>Updated: </span>
+            <span id="lastSyncTime" class="font-semibold text-slate-700">Instant</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Main Query & Calculator Inputs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <!-- Fuel Type -->
+        <div>
+          <label for="fuelSelect" class="block text-xs font-semibold text-slate-600 mb-1">Fuel Type</label>
+          <select id="fuelSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
+            <option value="e10" selected>SP95-E10 (Unleaded E10)</option>
+            <option value="gazole">Gazole (Diesel B7)</option>
+            <option value="sp98">SP98 (Super Unleaded 98)</option>
+            <option value="sp95">SP95 (Unleaded 95)</option>
+            <option value="e85">E85 (Superéthanol)</option>
+            <option value="gplc">GPLc (LPG)</option>
+          </select>
+        </div>
+
+        <!-- Search Radius Slider -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="radiusRange" class="text-xs font-semibold text-slate-600">Search Radius</label>
+            <span id="radiusValueLabel" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">10 km</span>
+          </div>
+          <input type="range" id="radiusRange" min="3" max="25" step="1" value="10"
+            class="w-full h-2.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600 mt-2.5" />
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+            <span>3 km</span>
+            <span>15 km</span>
+            <span>25 km</span>
+          </div>
+        </div>
+
+        <!-- Postal Code Filter -->
+        <div>
+          <label for="postalInput" class="block text-xs font-semibold text-slate-600 mb-1">Postal Code (Optional)</label>
+          <input type="text" id="postalInput" maxlength="5" inputmode="numeric" placeholder="e.g. 75011"
+            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none" />
+        </div>
+
+        <!-- Sort Order -->
+        <div>
+          <label for="sortSelect" class="block text-xs font-semibold text-slate-600 mb-1">Sort Results By</label>
+          <select id="sortSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
+            <option value="price" selected>Lowest Price First (€/L)</option>
+            <option value="distance">Closest Distance First (km)</option>
+          </select>
+        </div>
+
+        <!-- Tank Capacity Calculator -->
+        <div>
+          <label for="tankInput" class="block text-xs font-semibold text-slate-600 mb-1">Tank Size (Liters)</label>
+          <div class="relative">
+            <input type="number" id="tankInput" min="5" max="200" step="1" value="45" inputmode="numeric"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 pr-10 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none" />
+            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">L</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Quick Boolean Filters -->
+      <div class="flex flex-wrap items-center gap-4 pt-1">
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm text-slate-700 font-medium">
+          <input type="checkbox" id="filter247" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300" />
+          <span>24/7 Automate only</span>
+        </label>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm text-slate-700 font-medium">
+          <input type="checkbox" id="filterRupture" checked class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300" />
+          <span>Exclude out-of-stock (ruptures)</span>
+        </label>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm text-slate-700 font-medium">
+          <input type="checkbox" id="filterFresh" checked class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300" />
+          <span>Fresh prices only (&le; 7 days)</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <!-- Cheapest Price -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Cheapest Price</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Best</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="kpiCheapest" class="text-2xl sm:text-3xl font-extrabold text-emerald-600">—</span>
+          <span class="text-xs font-semibold text-slate-400">€/L</span>
+        </div>
+        <p id="kpiCheapestStation" class="text-xs text-slate-500 mt-1 truncate">—</p>
+      </div>
+
+      <!-- Local Average -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Area Average</span>
+          <span id="kpiFuelBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">SP95-E10</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="kpiAverage" class="text-2xl sm:text-3xl font-extrabold text-slate-800">—</span>
+          <span class="text-xs font-semibold text-slate-400">€/L</span>
+        </div>
+        <p id="kpiRange" class="text-xs text-slate-500 mt-1">Spread: —</p>
+      </div>
+
+      <!-- Potential Tank Savings -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Savings vs. Max</span>
+          <span id="kpiTankLabel" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700">45 L tank</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="kpiSavings" class="text-2xl sm:text-3xl font-extrabold text-blue-600">—</span>
+          <span class="text-xs font-semibold text-slate-400">€ / fill</span>
+        </div>
+        <p id="kpiFullTankBest" class="text-xs text-slate-500 mt-1">Best fill: —</p>
+      </div>
+
+      <!-- Stations Found -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Stations Found</span>
+          <span id="kpiRadiusBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700">10 km</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="kpiCount" class="text-2xl sm:text-3xl font-extrabold text-slate-800">0</span>
+          <span class="text-xs font-semibold text-slate-400">active</span>
+        </div>
+        <p id="kpi247Count" class="text-xs text-slate-500 mt-1">— open 24/7</p>
+      </div>
+    </section>
+
+    <!-- Map & Station List Split Layout -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Interactive Map Card (Leaflet with Automatic SVG Radar Fallback) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-slate-800">Station Map</h2>
+            <span id="mapModeBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Interactive</span>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] font-medium text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Cheapest</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Mid</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Higher</span>
+          </div>
+        </div>
+        <!-- Leaflet Container -->
+        <div id="map" class="w-full h-[320px] sm:h-[360px] lg:h-[580px] bg-slate-100"></div>
+        <!-- Built-in SVG Radar Map Fallback (Shown automatically if Leaflet or tiles are offline/blocked) -->
+        <div id="radarFallbackContainer" class="hidden w-full h-[320px] sm:h-[360px] lg:h-[580px] bg-slate-900 relative overflow-hidden select-none"></div>
+      </div>
+
+      <!-- Station Results List (Mobile-First Cards + Desktop Table) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">Nearby Fuel Stations</h2>
+            <p class="text-xs text-slate-500">Tap Waze or Maps to navigate directly</p>
+          </div>
+          <span id="tableCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            0 stations
+          </span>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden p-8 text-center space-y-3">
+          <p class="text-sm font-semibold text-slate-700">No stations match your current filters.</p>
+          <p class="text-xs text-slate-500">Try increasing the search radius slider, clearing the postal code, or choosing another zone.</p>
+          <button id="resetFiltersBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">
+            Reset Filters
+          </button>
+        </div>
+
+        <!-- Mobile-First Stacked Station Cards (Visible on < md screens) -->
+        <div id="mobileCardsList" class="md:hidden divide-y divide-slate-100">
+          <!-- Populated dynamically via JS -->
+        </div>
+
+        <!-- Desktop Table View (Visible on >= md screens) -->
+        <div id="tableWrapper" class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">#</th>
+                <th class="py-3 px-3">Station &amp; Address</th>
+                <th class="py-3 px-3 text-right">Dist.</th>
+                <th class="py-3 px-3 text-right">Price</th>
+                <th class="py-3 px-3 text-right">Tank</th>
+                <th class="py-3 px-3">Updated</th>
+                <th class="py-3 px-4 text-right">Navigate</th>
+              </tr>
+            </thead>
+            <tbody id="stationsTableBody" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Footer Attribution -->
+    <footer class="text-center text-xs text-slate-400 pt-2 pb-8 space-y-1">
+      <p>
+        Data source: Ministère de l'Économie —
+        <a href="https://www.prix-carburants.gouv.fr/" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-600">prix-carburants.gouv.fr</a>
+        (Open Data v2.1 API).
+      </p>
+      <p>Verify live totem prices at the pump before fueling.</p>
+    </footer>
+
+  </main>
+
+  <!-- Toast Notification Pill -->
+  <div id="toastNotification" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-lg border border-slate-700">
+    Copied GPS coordinates!
+  </div>
+
+  <script>
+    /**
+     * Prix Carburants France — Live Fuel Price Tracker
+     * 1) Centers on the user's location by default (falls back to last zone, or asks for a place).
+     * 2) Syncs live data from data.economie.gouv.fr with a 6s AbortController timeout.
+     * 3) Automatically falls back to an interactive SVG Radar Map if Leaflet CDN or map tiles are blocked.
+     */
+
+    const API_BASE = 'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records';
+
+    const FUEL_META = {
+      e10:    { label: 'SP95-E10', priceField: 'e10_prix',    majField: 'e10_maj',    ruptureName: 'E10' },
+      gazole: { label: 'Gazole',   priceField: 'gazole_prix', majField: 'gazole_maj', ruptureName: 'Gazole' },
+      sp98:   { label: 'SP98',     priceField: 'sp98_prix',   majField: 'sp98_maj',   ruptureName: 'SP98' },
+      sp95:   { label: 'SP95',     priceField: 'sp95_prix',   majField: 'sp95_maj',   ruptureName: 'SP95' },
+      e85:    { label: 'E85',      priceField: 'e85_prix',    majField: 'e85_maj',    ruptureName: 'E85' },
+      gplc:   { label: 'GPLc',     priceField: 'gplc_prix',   majField: 'gplc_maj',   ruptureName: 'GPLc' },
+    };
+
+    // Application State
+    const state = {
+      lat: null,
+      lon: null,
+      locationLabel: '',
+      activeZoneId: null,
+      fuel: 'e10',
+      radiusKm: 10,
+      postalCode: '',
+      sortBy: 'price',
+      tankLiters: 45,
+      only247: false,
+      excludeRupture: true,
+      onlyFresh: true,
+      stations: [],
+      isLiveSynced: false,
+    };
+
+    // Map State
+    let map = null;
+    let markersLayer = null;
+    let centerMarker = null;
+    let radiusCircle = null;
+    let usingRadarFallback = false;
+    let tileErrorCount = 0;
+    const markerById = new Map();
+
+    // Keep active dataset in memory so filter changes are instantaneous
+    let activeRawRecords = [];
+
+    /**
+     * Initialize Leaflet map safely, or switch to built-in SVG Radar Map if unavailable
+     */
+    function initMap() {
+      if (typeof L === 'undefined') {
+        enableRadarFallback('Offline Radar Map');
+        return;
+      }
+
+      try {
+        map = L.map('map', { zoomControl: true }).setView(state.lat == null ? [46.6, 2.5] : [state.lat, state.lon], state.lat == null ? 6 : 12);
+        const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          maxZoom: 19,
+        });
+
+        tileLayer.on('tileerror', () => {
+          tileErrorCount += 1;
+          if (tileErrorCount >= 4 && !usingRadarFallback) {
+            enableRadarFallback('Offline Radar Map');
+          }
+        });
+
+        tileLayer.addTo(map);
+        markersLayer = L.layerGroup().addTo(map);
+        updateCenterOverlay();
+
+        // Force Leaflet to measure container dimensions properly on mobile
+        setTimeout(() => {
+          if (map && !usingRadarFallback) map.invalidateSize();
+        }, 150);
+      } catch (err) {
+        console.warn('Leaflet init failed, switching to radar fallback:', err);
+        enableRadarFallback('Offline Radar Map');
+      }
+    }
+
+    /**
+     * Switch from Leaflet to the built-in interactive SVG Radar Map so the map card is never blank
+     */
+    function enableRadarFallback(badgeText) {
+      usingRadarFallback = true;
+      const leafletEl = document.getElementById('map');
+      const radarEl = document.getElementById('radarFallbackContainer');
+      const badgeEl = document.getElementById('mapModeBadge');
+
+      if (leafletEl) leafletEl.classList.add('hidden');
+      if (radarEl) radarEl.classList.remove('hidden');
+      if (badgeEl) {
+        badgeEl.textContent = badgeText || 'Radar View';
+        badgeEl.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700';
+      }
+      renderRadarMap(state.stations);
+    }
+
+    /**
+     * Render interactive SVG Radar Map with clickable station pins, range rings, and navigation links
+     */
+    function renderRadarMap(stations) {
+      const container = document.getElementById('radarFallbackContainer');
+      if (!container) return;
+
+      const width = 440;
+      const height = 380;
+      const cx = width / 2;
+      const cy = height / 2;
+      const maxR = 148;
+
+      const minPrice = stations.length ? Math.min(...stations.map((s) => s.price)) : 0;
+      const maxPrice = stations.length ? Math.max(...stations.map((s) => s.price)) : 0;
+      const span = maxPrice - minPrice;
+
+      // Convert lat/lon offsets into radar X/Y coordinates scaled to state.radiusKm
+      const kmPerDegLat = 111.32;
+      const kmPerDegLon = 111.32 * Math.cos((state.lat * Math.PI) / 180);
+
+      const pinsSvg = stations
+        .map((s) => {
+          const dyKm = (s.lat - state.lat) * kmPerDegLat;
+          const dxKm = (s.lon - state.lon) * kmPerDegLon;
+          const ratio = Math.min(0.95, Math.hypot(dxKm, dyKm) / Math.max(1, state.radiusKm));
+          const angle = Math.atan2(-dyKm, dxKm);
+          const px = cx + Math.cos(angle) * ratio * maxR;
+          const py = cy + Math.sin(angle) * ratio * maxR;
+
+          let fill = '#10b981';
+          if (span > 0.005) {
+            const pct = (s.price - minPrice) / span;
+            if (pct > 0.66) fill = '#f43f5e';
+            else if (pct > 0.33) fill = '#f59e0b';
+          }
+
+          return `
+            <g class="cursor-pointer radar-pin" data-station-id="${escapeHtml(s.id)}" transform="translate(${px.toFixed(1)}, ${py.toFixed(1)})">
+              <circle r="16" fill="${fill}" fill-opacity="0.22"></circle>
+              <rect x="-24" y="-11" width="48" height="22" rx="11" fill="${fill}" stroke="#ffffff" stroke-width="1.5"></rect>
+              <text x="0" y="3.5" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="700" font-family="Inter,sans-serif">${s.price.toFixed(3)}€</text>
+            </g>
+          `;
+        })
+        .join('');
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-full">
+          <defs>
+            <radialGradient id="radarGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#10b981" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="#0f172a" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="${width}" height="${height}" fill="#0f172a" />
+          <circle cx="${cx}" cy="${cy}" r="${maxR}" fill="url(#radarGlow)" />
+          <!-- Range Rings -->
+          <circle cx="${cx}" cy="${cy}" r="${(maxR * 0.33).toFixed(1)}" fill="none" stroke="#334155" stroke-dasharray="3 3" />
+          <circle cx="${cx}" cy="${cy}" r="${(maxR * 0.66).toFixed(1)}" fill="none" stroke="#334155" stroke-dasharray="3 3" />
+          <circle cx="${cx}" cy="${cy}" r="${maxR}" fill="none" stroke="#475569" stroke-width="1.2" />
+          <!-- Crosshairs -->
+          <line x1="${cx - maxR}" y1="${cy}" x2="${cx + maxR}" y2="${cy}" stroke="#1e293b" />
+          <line x1="${cx}" y1="${cy - maxR}" x2="${cx}" y2="${cy + maxR}" stroke="#1e293b" />
+          <!-- Compass & Ring Labels -->
+          <text x="${cx}" y="${cy - maxR - 8}" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="600">N • ${state.radiusKm} km</text>
+          <text x="${cx}" y="${cy + maxR + 15}" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="600">S</text>
+          <text x="${cx - maxR - 8}" y="${cy + 3}" text-anchor="end" fill="#64748b" font-size="9">W</text>
+          <text x="${cx + maxR + 8}" y="${cy + 3}" text-anchor="start" fill="#64748b" font-size="9">E</text>
+          <!-- Center Hub Pin -->
+          <circle cx="${cx}" cy="${cy}" r="7" fill="#3b82f6" stroke="#ffffff" stroke-width="2" />
+          <text x="${cx}" y="${cy + 19}" text-anchor="middle" fill="#93c5fd" font-size="10" font-weight="700">${escapeHtml(state.locationLabel)}</text>
+          <!-- Station Pins -->
+          ${pinsSvg}
+        </svg>
+        <div id="radarSelectedCard" class="hidden absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur rounded-xl p-3 shadow-lg border border-slate-200 text-xs"></div>
+      `;
+
+      // Attach click handlers to radar pins
+      container.querySelectorAll('.radar-pin').forEach((pin) => {
+        pin.addEventListener('click', () => {
+          const stationId = pin.getAttribute('data-station-id');
+          const station = state.stations.find((item) => item.id === stationId);
+          if (!station) return;
+          highlightStationRow(stationId);
+          showRadarStationCard(station);
+        });
+      });
+    }
+
+    /**
+     * Show selected station details & Waze/Maps buttons inside the Radar fallback map
+     */
+    function showRadarStationCard(s) {
+      const card = document.getElementById('radarSelectedCard');
+      if (!card) return;
+      const wazeUrl = `https://waze.com/ul?ll=${s.lat},${s.lon}&navigate=yes`;
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900 truncate">${escapeHtml(s.brand || s.address)}</div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(s.address)} • ${s.distanceKm.toFixed(1)} km</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-extrabold text-sm text-emerald-600">${s.price.toFixed(3)} €/L</div>
+            <div class="text-[10px] text-slate-500">Tank: €${(s.price * state.tankLiters).toFixed(2)}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 mt-2">
+          <a href="${wazeUrl}" target="_blank" rel="noopener noreferrer"
+            class="flex-1 text-center py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white font-semibold">
+            Waze
+          </a>
+          <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer"
+            class="flex-1 text-center py-1.5 rounded-lg bg-slate-900 hover:bg-emerald-600 text-white font-semibold">
+            Google Maps
+          </a>
+        </div>
+      `;
+      card.classList.remove('hidden');
+    }
+
+    /**
+     * Draw or update the search center pin and radius circle on Leaflet
+     */
+    function updateCenterOverlay() {
+      if (!map || usingRadarFallback || state.lat == null) return;
+      if (centerMarker) map.removeLayer(centerMarker);
+      if (radiusCircle) map.removeLayer(radiusCircle);
+
+      const centerIcon = L.divIcon({
+        className: '',
+        html: `<div style="width:16px;height:16px;background:#2563eb;border:3px solid #fff;border-radius:9999px;box-shadow:0 0 0 4px rgba(37,99,235,0.25);"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+      });
+
+      centerMarker = L.marker([state.lat, state.lon], { icon: centerIcon })
+        .addTo(map)
+        .bindPopup(`<strong>Search Center: ${escapeHtml(state.locationLabel)}</strong><br><span style="font-size:11px;color:#64748b;">Radius: ${state.radiusKm} km</span>`);
+
+      radiusCircle = L.circle([state.lat, state.lon], {
+        radius: state.radiusKm * 1000,
+        color: '#3b82f6',
+        weight: 1.5,
+        fillColor: '#3b82f6',
+        fillOpacity: 0.05,
+      }).addTo(map);
+    }
+
+    /**
+     * Haversine formula to calculate straight-line distance in km
+     */
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    /**
+     * Extract coordinates reliably from OpenDataSoft v2.1 record
+     */
+    function extractCoords(record) {
+      if (record.geom && typeof record.geom.lat === 'number' && typeof record.geom.lon === 'number') {
+        return { lat: record.geom.lat, lon: record.geom.lon };
+      }
+      let lat = parseFloat(record.latitude);
+      let lon = parseFloat(record.longitude);
+      if (!isNaN(lat) && !isNaN(lon)) {
+        if (Math.abs(lat) > 90) lat = lat / 100000;
+        if (Math.abs(lon) > 180) lon = lon / 100000;
+        return { lat, lon };
+      }
+      return null;
+    }
+
+    /**
+     * Format relative time and freshness level
+     */
+    function formatFreshness(isoString) {
+      if (!isoString) {
+        return { relative: 'Recent', exact: 'N/A', ageDays: 1, badgeClass: 'bg-slate-100 text-slate-600' };
+      }
+      const date = new Date(isoString);
+      if (isNaN(date.getTime())) {
+        return { relative: 'Recent', exact: isoString, ageDays: 1, badgeClass: 'bg-slate-100 text-slate-600' };
+      }
+      const diffMs = Date.now() - date.getTime();
+      const diffMins = Math.max(0, Math.floor(diffMs / 60000));
+      const diffHours = Math.floor(diffMins / 60);
+      const diffDays = diffMs / (1000 * 3600 * 24);
+
+      let relative = '';
+      if (diffMins < 60) {
+        relative = `${diffMins}m ago`;
+      } else if (diffHours < 24) {
+        relative = `${diffHours}h ago`;
+      } else {
+        relative = `${Math.floor(diffDays)}d ago`;
+      }
+
+      const exact = date.toLocaleString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+
+      let badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+      if (diffDays > 7) {
+        badgeClass = 'bg-rose-50 text-rose-700 border border-rose-200';
+      } else if (diffDays > 2) {
+        badgeClass = 'bg-amber-50 text-amber-700 border border-amber-200';
+      }
+
+      return { relative, exact, ageDays: diffDays, badgeClass };
+    }
+
+    /**
+     * Update header status pill and optional diagnostic banner
+     */
+    function updateSyncStatus(mode, diagnosticText) {
+      const pill = document.getElementById('syncStatusPill');
+      const banner = document.getElementById('statusBanner');
+      const titleEl = document.getElementById('statusTitle');
+      const msgEl = document.getElementById('statusMessage');
+
+      if (mode === 'syncing') {
+        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/30';
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping"></span><span>Syncing Live...</span>`;
+      } else if (mode === 'live') {
+        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Live API Synced</span>`;
+        banner.classList.add('hidden');
+      } else {
+        pill.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30';
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>Offline</span>`;
+
+        banner.className = 'rounded-2xl p-3.5 border text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50 border-amber-200 text-amber-950';
+        titleEl.textContent = 'Live prices unavailable';
+        msgEl.textContent = diagnosticText || 'Could not reach data.economie.gouv.fr.';
+        banner.classList.remove('hidden');
+      }
+    }
+
+    /**
+     * Background non-blocking sync with data.economie.gouv.fr (6-second strict timeout)
+     */
+    async function syncLiveStations() {
+      if (state.lat == null) return;
+      const spinner = document.getElementById('refreshSpinner');
+      spinner.classList.add('animate-spin');
+      updateSyncStatus('syncing');
+
+      const fuelInfo = FUEL_META[state.fuel];
+      // Clean OpenDataSoft v2.1 query using distance filter
+      const whereClause = `within_distance(geom, geom'POINT(${state.lon} ${state.lat})', ${state.radiusKm}km) AND ${fuelInfo.priceField} IS NOT NULL`;
+      const url = `${API_BASE}?where=${encodeURIComponent(whereClause)}&order_by=${encodeURIComponent(fuelInfo.priceField + ' ASC')}&limit=100`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          mode: 'cors',
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        const records = Array.isArray(data.results) ? data.results : [];
+
+        activeRawRecords = records;
+        state.isLiveSynced = true;
+        processAndRender(activeRawRecords);
+        updateSyncStatus('live');
+        document.getElementById('lastSyncTime').textContent = new Date().toLocaleTimeString('fr-FR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      } catch (err) {
+        clearTimeout(timeoutId);
+        const reason = err.name === 'AbortError'
+          ? 'Live API request timed out after 6s (slow network, VPN or restricted browser).'
+          : `Live API unreachable (${err.message || 'network/CORS block'}).`;
+        processAndRender(activeRawRecords);
+        updateSyncStatus('cached', `${reason} Tap Sync to retry.`);
+      } finally {
+        spinner.classList.remove('animate-spin');
+      }
+    }
+
+    /**
+     * Normalize, filter, sort, and render station records instantaneously
+     */
+    function processAndRender(records) {
+      const fuelInfo = FUEL_META[state.fuel];
+      const normalized = [];
+      if (state.lat == null) records = [];
+
+      for (const rec of records) {
+        const coords = extractCoords(rec);
+        if (!coords) continue;
+
+        const rawPrice = parseFloat(rec[fuelInfo.priceField]);
+        if (isNaN(rawPrice) || rawPrice <= 0) continue;
+
+        const price = rawPrice > 20 ? rawPrice / 1000 : rawPrice;
+        const distKm = haversineKm(state.lat, state.lon, coords.lat, coords.lon);
+
+        if (distKm > state.radiusKm) continue;
+        if (state.postalCode && !(rec.cp || '').startsWith(state.postalCode.trim())) continue;
+        if (state.only247 && rec.automate_24_24 !== 'Oui') continue;
+
+        const ruptures = Array.isArray(rec.carburants_rupture_temporaire)
+          ? rec.carburants_rupture_temporaire
+          : typeof rec.carburants_rupture_temporaire === 'string'
+          ? rec.carburants_rupture_temporaire.split(';')
+          : [];
+
+        const isOutOfStock = ruptures.some(
+          (r) => String(r).toLowerCase() === fuelInfo.ruptureName.toLowerCase()
+        );
+        if (state.excludeRupture && isOutOfStock) continue;
+
+        const freshness = formatFreshness(rec[fuelInfo.majField]);
+        if (state.onlyFresh && freshness.ageDays > 7) continue;
+
+        normalized.push({
+          id: String(rec.id || `${coords.lat}_${coords.lon}`),
+          brand: rec.brand || rec.enseigne || '',
+          address: rec.adresse || 'Address unavailable',
+          city: (rec.ville || '').toUpperCase(),
+          cp: rec.cp || '',
+          lat: coords.lat,
+          lon: coords.lon,
+          distanceKm: distKm,
+          price,
+          is247: rec.automate_24_24 === 'Oui',
+          isOutOfStock,
+          freshness,
+          services: Array.isArray(rec.services_service) ? rec.services_service : [],
+        });
+      }
+
+      normalized.sort((a, b) => {
+        if (state.sortBy === 'distance') {
+          return a.distanceKm - b.distanceKm || a.price - b.price;
+        }
+        return a.price - b.price || a.distanceKm - b.distanceKm;
+      });
+
+      state.stations = normalized;
+      updateKPIs(normalized);
+      renderStationViews(normalized);
+      renderMapMarkers(normalized);
+    }
+
+    /**
+     * Update top summary KPI cards
+     */
+    function updateKPIs(stations) {
+      const fuelInfo = FUEL_META[state.fuel];
+      document.getElementById('kpiFuelBadge').textContent = fuelInfo.label;
+      document.getElementById('kpiRadiusBadge').textContent = `${state.radiusKm} km`;
+      document.getElementById('kpiTankLabel').textContent = `${state.tankLiters} L tank`;
+      document.getElementById('kpiCount').textContent = stations.length;
+      document.getElementById('tableCountBadge').textContent = `${stations.length} station${stations.length === 1 ? '' : 's'}`;
+
+      if (stations.length === 0) {
+        document.getElementById('kpiCheapest').textContent = '—';
+        document.getElementById('kpiCheapestStation').textContent = 'No stations in range';
+        document.getElementById('kpiAverage').textContent = '—';
+        document.getElementById('kpiRange').textContent = 'Spread: —';
+        document.getElementById('kpiSavings').textContent = '—';
+        document.getElementById('kpiFullTankBest').textContent = 'Best fill: —';
+        document.getElementById('kpi247Count').textContent = '0 open 24/7';
+        return;
+      }
+
+      const prices = stations.map((s) => s.price);
+      const minPrice = Math.min(...prices);
+      const maxPrice = Math.max(...prices);
+      const avgPrice = prices.reduce((acc, p) => acc + p, 0) / prices.length;
+      const cheapestStation = stations.reduce((best, cur) => (cur.price < best.price ? cur : best), stations[0]);
+
+      const bestTankCost = minPrice * state.tankLiters;
+      const maxTankCost = maxPrice * state.tankLiters;
+      const savings = Math.max(0, maxTankCost - bestTankCost);
+      const count247 = stations.filter((s) => s.is247).length;
+
+      document.getElementById('kpiCheapest').textContent = minPrice.toFixed(3);
+      document.getElementById('kpiCheapestStation').textContent = `${cheapestStation.brand || cheapestStation.city} • ${cheapestStation.address}`;
+      document.getElementById('kpiAverage').textContent = avgPrice.toFixed(3);
+      document.getElementById('kpiRange').textContent = `Spread: ${minPrice.toFixed(3)} – ${maxPrice.toFixed(3)} €/L`;
+      document.getElementById('kpiSavings').textContent = savings.toFixed(2);
+      document.getElementById('kpiFullTankBest').textContent = `Best fill: €${bestTankCost.toFixed(2)} (${state.tankLiters} L)`;
+      document.getElementById('kpi247Count').textContent = `${count247} open 24/7`;
+    }
+
+    /**
+     * Render both mobile-friendly stacked station cards and desktop table rows
+     */
+    function renderStationViews(stations) {
+      const mobileList = document.getElementById('mobileCardsList');
+      const tableWrapper = document.getElementById('tableWrapper');
+      const emptyEl = document.getElementById('emptyState');
+      const tbody = document.getElementById('stationsTableBody');
+
+      if (stations.length === 0) {
+        mobileList.classList.add('hidden');
+        tableWrapper.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      mobileList.classList.remove('hidden');
+      tableWrapper.classList.remove('hidden');
+
+      const minPrice = Math.min(...stations.map((s) => s.price));
+      const maxPrice = Math.max(...stations.map((s) => s.price));
+      const span = maxPrice - minPrice;
+
+      // 1. Mobile Stacked Cards (Large tap-friendly Waze & Google Maps buttons)
+      mobileList.innerHTML = stations
+        .map((s, idx) => {
+          const tankTotal = (s.price * state.tankLiters).toFixed(2);
+          const wazeUrl = `https://waze.com/ul?ll=${s.lat},${s.lon}&navigate=yes`;
+          const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+          const coordsText = `${s.lat.toFixed(6)},${s.lon.toFixed(6)}`;
+
+          let priceColor = 'text-emerald-600';
+          let priceBg = 'bg-emerald-50 border-emerald-200';
+          if (span > 0.005) {
+            const ratio = (s.price - minPrice) / span;
+            if (ratio > 0.66) {
+              priceColor = 'text-rose-600';
+              priceBg = 'bg-rose-50 border-rose-200';
+            } else if (ratio > 0.33) {
+              priceColor = 'text-amber-700';
+              priceBg = 'bg-amber-50 border-amber-200';
+            }
+          }
+
+          return `
+            <article data-station-id="${escapeHtml(s.id)}" class="station-item p-4 space-y-3 transition">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold">${idx + 1}</span>
+                    <h3 class="font-bold text-sm text-slate-900 truncate">${escapeHtml(s.brand || s.address)}</h3>
+                    ${s.is247 ? '<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold">24/7</span>' : ''}
+                  </div>
+                  <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(s.address)}, ${escapeHtml(s.cp)} ${escapeHtml(s.city)}</p>
+                  <div class="flex items-center gap-2 mt-1.5 text-[11px] text-slate-500">
+                    <span class="font-semibold text-slate-700">${s.distanceKm.toFixed(1)} km</span>
+                    <span>•</span>
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${s.freshness.badgeClass}">${escapeHtml(s.freshness.relative)}</span>
+                  </div>
+                </div>
+                <div class="text-right shrink-0 px-2.5 py-1.5 rounded-xl border ${priceBg}">
+                  <div class="text-base font-extrabold ${priceColor}">${s.price.toFixed(3)} <span class="text-[10px] font-semibold">€/L</span></div>
+                  <div class="text-[11px] font-semibold text-slate-600">€${tankTotal} / ${state.tankLiters}L</div>
+                </div>
+              </div>
+
+              <!-- Direct Mobile Navigation Bar -->
+              <div class="grid grid-cols-3 gap-2 pt-0.5" onclick="event.stopPropagation()">
+                <a href="${wazeUrl}" target="_blank" rel="noopener noreferrer"
+                  class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-sky-500 active:bg-sky-600 text-white text-xs font-bold shadow-xs">
+                  <span>Waze</span>
+                </a>
+                <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer"
+                  class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-slate-900 active:bg-emerald-600 text-white text-xs font-bold shadow-xs">
+                  <span>Google Maps</span>
+                </a>
+                <button type="button" data-copy-coords="${coordsText}"
+                  class="copy-gps-btn flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold">
+                  <span>Copy GPS</span>
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      // 2. Desktop Table Rows
+      tbody.innerHTML = stations
+        .map((s, idx) => {
+          const tankTotal = (s.price * state.tankLiters).toFixed(2);
+          const wazeUrl = `https://waze.com/ul?ll=${s.lat},${s.lon}&navigate=yes`;
+          const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+          const coordsText = `${s.lat.toFixed(6)},${s.lon.toFixed(6)}`;
+
+          let priceBadge = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+          if (span > 0.005) {
+            const ratio = (s.price - minPrice) / span;
+            if (ratio > 0.66) {
+              priceBadge = 'bg-rose-50 text-rose-700 border-rose-200';
+            } else if (ratio > 0.33) {
+              priceBadge = 'bg-amber-50 text-amber-700 border-amber-200';
+            }
+          }
+
+          return `
+            <tr data-station-id="${escapeHtml(s.id)}" class="station-item hover:bg-slate-50/90 cursor-pointer transition">
+              <td class="py-3.5 px-4 font-bold text-slate-400 text-xs">${idx + 1}</td>
+              <td class="py-3.5 px-3">
+                <div class="font-semibold text-slate-900 text-xs sm:text-sm">${escapeHtml(s.brand || s.address)}</div>
+                <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <span>${escapeHtml(s.address)}, ${escapeHtml(s.cp)} ${escapeHtml(s.city)}</span>
+                  ${s.is247 ? '<span class="px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold">24/7</span>' : ''}
+                </div>
+              </td>
+              <td class="py-3.5 px-3 text-right font-medium text-slate-600 text-xs whitespace-nowrap">
+                ${s.distanceKm.toFixed(1)} km
+              </td>
+              <td class="py-3.5 px-3 text-right whitespace-nowrap">
+                <span class="inline-block px-2.5 py-1 rounded-lg border font-extrabold text-xs sm:text-sm ${priceBadge}">
+                  ${s.price.toFixed(3)} €
+                </span>
+              </td>
+              <td class="py-3.5 px-3 text-right font-semibold text-slate-700 text-xs whitespace-nowrap">
+                €${tankTotal}
+              </td>
+              <td class="py-3.5 px-3 whitespace-nowrap">
+                <span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold ${s.freshness.badgeClass}" title="Updated: ${escapeHtml(s.freshness.exact)}">
+                  ${escapeHtml(s.freshness.relative)}
+                </span>
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-1.5" onclick="event.stopPropagation()">
+                  <a href="${wazeUrl}" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition">
+                    <span>Waze</span>
+                  </a>
+                  <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-emerald-600 text-white text-xs font-semibold transition">
+                    <span>Maps</span>
+                  </a>
+                  <button type="button" data-copy-coords="${coordsText}"
+                    class="copy-gps-btn inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition">
+                    <span>Copy GPS</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      // Attach click-to-focus map handlers
+      document.querySelectorAll('.station-item').forEach((el) => {
+        el.addEventListener('click', () => {
+          const stationId = el.getAttribute('data-station-id');
+          highlightStationRow(stationId);
+          if (usingRadarFallback) {
+            const st = state.stations.find((item) => item.id === stationId);
+            if (st) showRadarStationCard(st);
+          } else {
+            const marker = markerById.get(stationId);
+            if (marker && map) {
+              map.setView(marker.getLatLng(), 15, { animate: true });
+              marker.openPopup();
+            }
+          }
+        });
+      });
+
+      // Attach Copy GPS handlers
+      document.querySelectorAll('.copy-gps-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          copyGpsCoordinates(btn.getAttribute('data-copy-coords'), btn);
+        });
+      });
+    }
+
+    /**
+     * Render markers on Leaflet or the Radar fallback map
+     */
+    function renderMapMarkers(stations) {
+      if (usingRadarFallback || !map || !markersLayer) {
+        renderRadarMap(stations);
+        return;
+      }
+
+      markersLayer.clearLayers();
+      markerById.clear();
+      updateCenterOverlay();
+
+      if (stations.length === 0) {
+        if (state.lat != null) map.setView([state.lat, state.lon], 12);
+        return;
+      }
+
+      const minPrice = Math.min(...stations.map((s) => s.price));
+      const maxPrice = Math.max(...stations.map((s) => s.price));
+      const span = maxPrice - minPrice;
+      const bounds = L.latLngBounds([[state.lat, state.lon]]);
+
+      stations.forEach((s) => {
+        let bgColor = '#10b981';
+        if (span > 0.005) {
+          const ratio = (s.price - minPrice) / span;
+          if (ratio > 0.66) bgColor = '#f43f5e';
+          else if (ratio > 0.33) bgColor = '#f59e0b';
+        }
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="price-pin" style="background:${bgColor};height:26px;">${s.price.toFixed(3)}€</div>`,
+          iconSize: [56, 26],
+          iconAnchor: [28, 13],
+        });
+
+        const wazeUrl = `https://waze.com/ul?ll=${s.lat},${s.lon}&navigate=yes`;
+        const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+        const coordsText = `${s.lat.toFixed(6)},${s.lon.toFixed(6)}`;
+        const popupHtml = `
+          <div style="min-width:215px;font-family:Inter,sans-serif;">
+            <div style="font-weight:700;font-size:13px;color:#0f172a;">${escapeHtml(s.brand || s.address)}</div>
+            <div style="font-size:11px;color:#64748b;margin-bottom:6px;">${escapeHtml(s.address)} • ${s.distanceKm.toFixed(1)} km</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;padding:6px 8px;border-radius:8px;margin-bottom:8px;">
+              <span style="font-size:11px;color:#475569;">${FUEL_META[state.fuel].label}</span>
+              <span style="font-weight:800;font-size:15px;color:${bgColor};">${s.price.toFixed(3)} €/L</span>
+            </div>
+            <div style="font-size:11px;color:#64748b;margin-bottom:8px;">
+              Full tank (${state.tankLiters} L): <strong>€${(s.price * state.tankLiters).toFixed(2)}</strong><br/>
+              Updated: ${escapeHtml(s.freshness.relative)}
+            </div>
+            <div style="display:flex;gap:6px;margin-bottom:6px;">
+              <a href="${wazeUrl}" target="_blank" rel="noopener noreferrer"
+                 style="flex:1;text-align:center;background:#0ea5e9;color:#fff;text-decoration:none;font-size:12px;font-weight:700;padding:7px 8px;border-radius:8px;">
+                Waze
+              </a>
+              <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer"
+                 style="flex:1;text-align:center;background:#0f172a;color:#fff;text-decoration:none;font-size:12px;font-weight:700;padding:7px 8px;border-radius:8px;">
+                Google Maps
+              </a>
+            </div>
+            <button type="button" onclick="copyGpsCoordinates('${coordsText}', this)"
+              style="width:100%;text-align:center;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;font-size:11px;font-weight:600;padding:6px 8px;border-radius:8px;cursor:pointer;">
+              Copy GPS (${coordsText})
+            </button>
+          </div>
+        `;
+
+        const marker = L.marker([s.lat, s.lon], { icon })
+          .addTo(markersLayer)
+          .bindPopup(popupHtml);
+
+        marker.on('click', () => {
+          highlightStationRow(s.id);
+        });
+
+        markerById.set(s.id, marker);
+        bounds.extend([s.lat, s.lon]);
+      });
+
+      map.fitBounds(bounds, { padding: [32, 32], maxZoom: 14 });
+      setTimeout(() => {
+        if (map && !usingRadarFallback) map.invalidateSize();
+      }, 100);
+    }
+
+    /**
+     * Copy GPS coordinates to clipboard using execCommand fallback
+     */
+    function copyGpsCoordinates(coordsText, buttonEl) {
+      if (!coordsText) return;
+      const textarea = document.createElement('textarea');
+      textarea.value = coordsText;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied GPS: ${coordsText}`);
+        if (buttonEl) {
+          const originalHtml = buttonEl.innerHTML;
+          buttonEl.innerHTML = '<span>Copied!</span>';
+          setTimeout(() => {
+            buttonEl.innerHTML = originalHtml;
+          }, 1500);
+        }
+      } catch (err) {
+        console.warn('Clipboard copy failed:', err);
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    /**
+     * Show temporary toast feedback pill
+     */
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotification');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toast._hideTimer);
+      toast._hideTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    /**
+     * Highlight selected station card/row
+     */
+    function highlightStationRow(stationId) {
+      document.querySelectorAll('.station-item').forEach((el) => {
+        if (el.getAttribute('data-station-id') === stationId) {
+          el.classList.add('card-highlight');
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+          el.classList.remove('card-highlight');
+        }
+      });
+    }
+
+    /**
+     * Export currently filtered stations to CSV
+     */
+    function exportToCsv() {
+      if (state.stations.length === 0) return;
+      const fuelLabel = FUEL_META[state.fuel].label;
+      const headers = ['Rank', 'Brand', 'Address', 'PostalCode', 'City', 'DistanceKm', `${fuelLabel}_EUR_L`, `Tank_${state.tankLiters}L_EUR`, '24_7', 'Latitude', 'Longitude', 'WazeURL', 'GoogleMapsURL'];
+
+      const rows = state.stations.map((s, idx) => [
+        idx + 1,
+        `"${(s.brand || '').replace(/"/g, '""')}"`,
+        `"${s.address.replace(/"/g, '""')}"`,
+        s.cp,
+        `"${s.city.replace(/"/g, '""')}"`,
+        s.distanceKm.toFixed(2),
+        s.price.toFixed(3),
+        (s.price * state.tankLiters).toFixed(2),
+        s.is247 ? 'Yes' : 'No',
+        s.lat,
+        s.lon,
+        `https://waze.com/ul?ll=${s.lat},${s.lon}&navigate=yes`,
+        `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`,
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `prix-carburants-${state.fuel}-${state.locationLabel.toLowerCase()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    /**
+     * Escape HTML entities safely
+     */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /**
+     * Zones: set active location, saved zones (localStorage), place search, geolocation
+     */
+    const LS_ZONES = 'fuel.savedZones';
+    const LS_LAST = 'fuel.lastZone';
+    function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+    function setRadius(km) {
+      state.radiusKm = km;
+      document.getElementById('radiusRange').value = String(km);
+      document.getElementById('radiusValueLabel').textContent = `${km} km`;
+    }
+
+    function setActiveLocation(lat, lon, label, zoneId) {
+      state.lat = lat;
+      state.lon = lon;
+      state.locationLabel = label;
+      state.activeZoneId = zoneId || null;
+      activeRawRecords = [];
+
+      document.getElementById('activeLocationLabel').textContent = label;
+      document.getElementById('activeCoordsLabel').textContent = `(${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+      lsSet(LS_LAST, { lat, lon, label, radiusKm: state.radiusKm });
+      renderSavedZones();
+
+      if (map && !usingRadarFallback) map.setView([lat, lon], 12);
+      processAndRender(activeRawRecords);
+      syncLiveStations();
+    }
+
+    function renderSavedZones() {
+      const zones = lsGet(LS_ZONES, []);
+      const box = document.getElementById('savedZones');
+      box.innerHTML = zones.map((z) => {
+        const active = z.id === state.activeZoneId;
+        const cls = active ? 'bg-slate-900 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700';
+        return `<span class="inline-flex items-center rounded-xl text-xs font-semibold ${cls} transition">
+          <button type="button" data-zone="${escapeHtml(z.id)}" class="zone-btn pl-3 pr-2 py-2">${escapeHtml(z.label)} · ${z.radiusKm} km</button>
+          <button type="button" data-del="${escapeHtml(z.id)}" aria-label="Delete zone" class="zone-del pr-2.5 py-2 opacity-60 hover:opacity-100">×</button>
+        </span>`;
+      }).join('');
+      box.querySelectorAll('.zone-btn').forEach((btn) => btn.addEventListener('click', () => {
+        const z = lsGet(LS_ZONES, []).find((x) => x.id === btn.getAttribute('data-zone'));
+        if (!z) return;
+        setRadius(z.radiusKm);
+        setActiveLocation(z.lat, z.lon, z.label, z.id);
+      }));
+      box.querySelectorAll('.zone-del').forEach((btn) => btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-del');
+        lsSet(LS_ZONES, lsGet(LS_ZONES, []).filter((x) => x.id !== id));
+        if (state.activeZoneId === id) state.activeZoneId = null;
+        renderSavedZones();
+      }));
+    }
+
+    function saveCurrentZone() {
+      if (state.lat == null) { showToast('Pick a place first'); return; }
+      const zones = lsGet(LS_ZONES, []);
+      const id = `${state.lat.toFixed(4)},${state.lon.toFixed(4)},${state.radiusKm}`;
+      if (!zones.some((z) => z.id === id)) {
+        zones.push({ id, label: state.locationLabel, lat: state.lat, lon: state.lon, radiusKm: state.radiusKm });
+        lsSet(LS_ZONES, zones);
+      }
+      state.activeZoneId = id;
+      renderSavedZones();
+      showToast('Zone saved');
+    }
+
+    async function reverseLabel(lat, lon) {
+      try {
+        const c = new AbortController();
+        const t = setTimeout(() => c.abort(), 3000);
+        const r = await fetch(`https://api-adresse.data.gouv.fr/reverse/?lon=${lon}&lat=${lat}`, { signal: c.signal });
+        clearTimeout(t);
+        const j = await r.json();
+        const city = j.features && j.features[0] && j.features[0].properties.city;
+        return city ? `Near me · ${city}` : 'Near me';
+      } catch (e) { return 'Near me'; }
+    }
+
+    function locateMe(isAutoBoot) {
+      if (!navigator.geolocation) {
+        if (!isAutoBoot) showToast('Location not supported in this browser');
+        return bootFallback();
+      }
+      if (!isAutoBoot) showToast('Locating you…');
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+          const label = await reverseLabel(latitude, longitude);
+          setActiveLocation(latitude, longitude, label, null);
+        },
+        (err) => {
+          const why = err && err.code === 1 ? 'permission denied or blocked on this page' : 'position unavailable';
+          showToast('Location ' + why + ' — search a place instead');
+          document.getElementById('activeLocationLabel').textContent = 'No zone selected';
+          if (isAutoBoot) bootFallback();
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+      );
+    }
+
+    function bootFallback() {
+      if (state.lat != null) return;
+      const last = lsGet(LS_LAST, null);
+      if (last && typeof last.lat === 'number') {
+        if (last.radiusKm) setRadius(last.radiusKm);
+        setActiveLocation(last.lat, last.lon, last.label || 'Last zone', null);
+      } else {
+        document.getElementById('activeLocationLabel').textContent = 'No zone selected';
+        document.getElementById('placeInput').focus();
+      }
+    }
+
+    let placeTimer = null;
+    function bindPlaceSearch() {
+      const input = document.getElementById('placeInput');
+      const list = document.getElementById('placeSuggestions');
+      let results = [];
+      const hide = () => list.classList.add('hidden');
+      const pick = (f) => {
+        const [lon, lat] = f.geometry.coordinates;
+        setActiveLocation(lat, lon, f.properties.label, null);
+        input.value = '';
+        hide();
+      };
+      input.addEventListener('input', () => {
+        clearTimeout(placeTimer);
+        const q = input.value.trim();
+        if (q.length < 3) { hide(); return; }
+        placeTimer = setTimeout(async () => {
+          try {
+            const r = await fetch(`https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&limit=5&autocomplete=1`);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const j = await r.json();
+            results = j.features || [];
+            list.innerHTML = results.map((f, i) =>
+              `<li><button type="button" data-i="${i}" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 text-slate-700">${escapeHtml(f.properties.label)} <span class="text-slate-400 text-xs">${escapeHtml(f.properties.postcode || '')}</span></button></li>`
+            ).join('') || '<li class="px-3 py-2.5 text-slate-400">No match</li>';
+            list.classList.remove('hidden');
+            list.querySelectorAll('button[data-i]').forEach((b) => b.addEventListener('click', () => pick(results[+b.getAttribute('data-i')])));
+          } catch (e) {
+            results = [];
+            list.innerHTML = '<li class="px-3 py-2.5 text-amber-700 text-xs">Place search is blocked here (network restricted). It works once the page is hosted on its own URL.</li>';
+            list.classList.remove('hidden');
+          }
+        }, 300);
+      });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && results[0]) { e.preventDefault(); pick(results[0]); } });
+      document.addEventListener('click', (e) => { if (!list.contains(e.target) && e.target !== input) hide(); });
+    }
+
+    /**
+     * Wire up all interactive UI controls
+     */
+    function bindEvents() {
+      // Home Screen guide toggle
+      const drawer = document.getElementById('homeScreenDrawer');
+      document.getElementById('toggleHomeScreenGuideBtn').addEventListener('click', () => {
+        drawer.classList.toggle('hidden');
+      });
+      document.getElementById('closeHomeScreenGuideBtn').addEventListener('click', () => {
+        drawer.classList.add('hidden');
+      });
+
+      // Zone controls
+      document.getElementById('useGpsBtn').addEventListener('click', () => locateMe(false));
+      document.getElementById('saveZoneBtn').addEventListener('click', saveCurrentZone);
+      bindPlaceSearch();
+
+      // Fuel type
+      document.getElementById('fuelSelect').addEventListener('change', (e) => {
+        state.fuel = e.target.value;
+        processAndRender(activeRawRecords);
+        syncLiveStations();
+      });
+
+      // Radius slider
+      document.getElementById('radiusRange').addEventListener('input', (e) => {
+        state.radiusKm = parseInt(e.target.value, 10);
+        document.getElementById('radiusValueLabel').textContent = `${state.radiusKm} km`;
+        state.activeZoneId = null;
+        processAndRender(activeRawRecords);
+      });
+      document.getElementById('radiusRange').addEventListener('change', () => {
+        lsSet(LS_LAST, { lat: state.lat, lon: state.lon, label: state.locationLabel, radiusKm: state.radiusKm });
+        renderSavedZones();
+        syncLiveStations();
+      });
+
+      // Postal code filter
+      document.getElementById('postalInput').addEventListener('input', (e) => {
+        state.postalCode = e.target.value;
+        processAndRender(activeRawRecords);
+      });
+
+      // Sort order
+      document.getElementById('sortSelect').addEventListener('change', (e) => {
+        state.sortBy = e.target.value;
+        processAndRender(activeRawRecords);
+      });
+
+      // Tank size calculator
+      document.getElementById('tankInput').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        state.tankLiters = !isNaN(val) && val > 0 ? val : 45;
+        updateKPIs(state.stations);
+        renderStationViews(state.stations);
+      });
+
+      // Boolean checkboxes
+      document.getElementById('filter247').addEventListener('change', (e) => {
+        state.only247 = e.target.checked;
+        processAndRender(activeRawRecords);
+      });
+      document.getElementById('filterRupture').addEventListener('change', (e) => {
+        state.excludeRupture = e.target.checked;
+        processAndRender(activeRawRecords);
+      });
+      document.getElementById('filterFresh').addEventListener('change', (e) => {
+        state.onlyFresh = e.target.checked;
+        processAndRender(activeRawRecords);
+      });
+
+      // Reset Filters button
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        state.radiusKm = 15;
+        state.postalCode = '';
+        state.only247 = false;
+        state.onlyFresh = false;
+        document.getElementById('radiusRange').value = '15';
+        document.getElementById('radiusValueLabel').textContent = '15 km';
+        document.getElementById('postalInput').value = '';
+        document.getElementById('filter247').checked = false;
+        document.getElementById('filterFresh').checked = false;
+        processAndRender(activeRawRecords);
+      });
+
+      // Manual Sync / Retry buttons
+      document.getElementById('refreshBtn').addEventListener('click', () => {
+        syncLiveStations();
+      });
+      document.getElementById('bannerRetryBtn').addEventListener('click', () => {
+        syncLiveStations();
+      });
+
+      // CSV Export
+      document.getElementById('exportCsvBtn').addEventListener('click', exportToCsv);
+
+      // Resize Leaflet map properly on orientation/viewport change
+      window.addEventListener('resize', () => {
+        if (map && !usingRadarFallback) {
+          map.invalidateSize();
+        }
+      });
+    }
+
+    // Boot: show map, then default to the user's location
+    window.addEventListener('load', () => {
+      initMap();
+      bindEvents();
+      renderSavedZones();
+      processAndRender(activeRawRecords);
+      locateMe(true);
+    });
+  </script>
+</body>
+</html>
